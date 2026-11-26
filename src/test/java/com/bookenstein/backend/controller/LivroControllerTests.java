@@ -30,9 +30,11 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -254,6 +256,38 @@ class LivroControllerTests {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(LIVRO_VALIDO))
                 .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void excluiLivroDaContaDoToken() throws Exception {
+        when(usuarioRepository.existsById(USUARIO_ID)).thenReturn(true);
+        when(livroRepository.deleteByIdAndProprietarioId("livro-1", USUARIO_ID)).thenReturn(1L);
+
+        mockMvc.perform(delete("/api/livros/{id}", "livro-1")
+                        .header("Authorization", gerarCabecalhoBearer()))
+                .andExpect(status().isNoContent())
+                .andExpect(content().string(""));
+
+        verify(livroRepository).deleteByIdAndProprietarioId("livro-1", USUARIO_ID);
+    }
+
+    @Test
+    void retorna404AoExcluirLivroForaDaBiblioteca() throws Exception {
+        when(usuarioRepository.existsById(USUARIO_ID)).thenReturn(true);
+
+        mockMvc.perform(delete("/api/livros/{id}", "livro-2")
+                        .header("Authorization", gerarCabecalhoBearer()))
+                .andExpect(status().isNotFound());
+
+        verify(livroRepository).deleteByIdAndProprietarioId("livro-2", USUARIO_ID);
+    }
+
+    @Test
+    void rejeitaExclusaoSemToken() throws Exception {
+        mockMvc.perform(delete("/api/livros/{id}", "livro-1"))
+                .andExpect(status().isUnauthorized());
+
+        verifyNoInteractions(livroRepository);
     }
 
     private String gerarCabecalhoBearer() {

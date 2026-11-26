@@ -10,4 +10,6 @@ public interface LivroRepository extends MongoRepository<Livro, String> {
     List<Livro> findByProprietarioId(String proprietarioId);
 
     Optional<Livro> findByIdAndProprietarioId(String id, String proprietarioId);
+
+    long deleteByIdAndProprietarioId(String id, String proprietarioId);
 }

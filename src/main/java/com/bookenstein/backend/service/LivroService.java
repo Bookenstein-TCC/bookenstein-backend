@@ -76,6 +76,13 @@ public class LivroService {
         return paraResponse(atualizado);
     }
 
+    public void excluir(String proprietarioId, String livroId) {
+        validarProprietario(proprietarioId);
+        if (livroRepository.deleteByIdAndProprietarioId(livroId, proprietarioId) == 0) {
+            throw livroNaoEncontrado();
+        }
+    }
+
     private ResponseStatusException livroNaoEncontrado() {
         return new ResponseStatusException(HttpStatus.NOT_FOUND, "Livro não encontrado");
     }
