@@ -4,6 +4,7 @@ import com.bookenstein.backend.model.Usuario;
 import com.bookenstein.backend.repository.UsuarioRepository;
 
 import lombok.RequiredArgsConstructor;
+import org.springframework.dao.DuplicateKeyException;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -65,7 +66,11 @@ public class AuthService {
                 passwordEncoder.encode(senha)
         );
 
-        return usuarioRepository.save(usuario);
+        try {
+            return usuarioRepository.save(usuario);
+        } catch (DuplicateKeyException ex) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "E-mail já cadastrado", ex);
+        }
     }
 
 
