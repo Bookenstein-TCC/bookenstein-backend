@@ -39,6 +39,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
@@ -342,6 +343,37 @@ class LivroControllerTests {
                 .andExpect(status().isUnauthorized());
 
         verifyNoInteractions(livroRepository);
+    }
+
+    @Test
+    void calculaPercentualDoProgressoAtualizado() throws Exception {
+        Livro livro = new Livro();
+        livro.setId("livro-1");
+        livro.setTotalPaginas(500);
+        livro.setPaginaAtual(250);
+        when(usuarioRepository.existsById(USUARIO_ID)).thenReturn(true);
+        doReturn(livro).when(mongoOperations).findAndModify(
+                any(Query.class), any(Update.class), any(FindAndModifyOptions.class), eq(Livro.class));
+
+        mockMvc.perform(patch("/api/livros/{id}/progresso", "livro-1")
+                        .header("Authorization", gerarCabecalhoBearer())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"paginaAtual\":250}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.paginaAtual").value(250))
+                .andExpect(jsonPath("$.progresso").value(50.0));
+    }
+
+    @Test
+    void rejeitaPaginaNegativaNoProgresso() throws Exception {
+        mockMvc.perform(patch("/api/livros/{id}/progresso", "livro-1")
+                        .header("Authorization", gerarCabecalhoBearer())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"paginaAtual\":-1}"))
+                .andExpect(status().isBadRequest());
+
+        verify(mongoOperations, never()).findAndModify(
+                any(Query.class), any(Update.class), any(FindAndModifyOptions.class), eq(Livro.class));
     }
 
     private String gerarCabecalhoBearer() {

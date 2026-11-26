@@ -1,6 +1,12 @@
 package com.bookenstein.backend.controller;
 
 import com.bookenstein.backend.dto.DadosLivroRequest;
+import com.bookenstein.backend.dto.FiltrosLivros;
+import com.bookenstein.backend.dto.ProgressoLivroRequest;
+import com.bookenstein.backend.model.FormatoLivro;
+import com.bookenstein.backend.model.OrdenacaoLivros;
+import com.bookenstein.backend.model.PosseLivro;
+import com.bookenstein.backend.model.StatusLeitura;
 import com.bookenstein.backend.dto.LivroResponse;
 import com.bookenstein.backend.dto.PaginaLivrosResponse;
 import com.bookenstein.backend.service.LivroService;
@@ -15,6 +21,7 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -45,8 +52,15 @@ public class LivroController {
             @Parameter(hidden = true) @AuthenticationPrincipal Jwt jwt,
             @RequestParam(defaultValue = "0") @Min(0) int pagina,
             @RequestParam(defaultValue = "20") @Min(1) @Max(100) int tamanho,
-            @RequestParam(required = false) String busca) {
-        return livroService.listar(jwt.getSubject(), pagina, tamanho, busca);
+            @RequestParam(required = false) String busca,
+            @RequestParam(required = false) StatusLeitura statusLeitura,
+            @RequestParam(required = false) FormatoLivro formato,
+            @RequestParam(required = false) PosseLivro posse,
+            @RequestParam(required = false) Boolean favorito,
+            @RequestParam(required = false) String genero,
+            @RequestParam(defaultValue = "ID") OrdenacaoLivros ordenacao) {
+        FiltrosLivros filtros = new FiltrosLivros(statusLeitura, formato, posse, favorito, genero);
+        return livroService.listar(jwt.getSubject(), pagina, tamanho, busca, filtros, ordenacao);
     }
 
     @GetMapping("/{id}")
@@ -62,6 +76,14 @@ public class LivroController {
             @PathVariable String id,
             @Valid @RequestBody DadosLivroRequest request) {
         return livroService.atualizar(jwt.getSubject(), id, request);
+    }
+
+    @PatchMapping("/{id}/progresso")
+    public LivroResponse atualizarProgresso(
+            @Parameter(hidden = true) @AuthenticationPrincipal Jwt jwt,
+            @PathVariable String id,
+            @Valid @RequestBody ProgressoLivroRequest request) {
+        return livroService.atualizarProgresso(jwt.getSubject(), id, request.paginaAtual());
     }
 
     @DeleteMapping("/{id}")
