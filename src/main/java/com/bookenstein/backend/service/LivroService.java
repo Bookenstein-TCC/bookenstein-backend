@@ -1,11 +1,16 @@
 package com.bookenstein.backend.service;
 
-import com.bookenstein.backend.dto.CadastroLivroRequest;
+import com.bookenstein.backend.dto.DadosLivroRequest;
 import com.bookenstein.backend.dto.LivroResponse;
 import com.bookenstein.backend.model.Livro;
 import com.bookenstein.backend.repository.LivroRepository;
 import com.bookenstein.backend.repository.UsuarioRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.mongodb.core.FindAndModifyOptions;
+import org.springframework.data.mongodb.core.MongoOperations;
+import org.springframework.data.mongodb.core.query.Criteria;
+import org.springframework.data.mongodb.core.query.Query;
+import org.springframework.data.mongodb.core.query.Update;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
@@ -18,8 +23,9 @@ public class LivroService {
 
     private final LivroRepository livroRepository;
     private final UsuarioRepository usuarioRepository;
+    private final MongoOperations mongoOperations;
 
-    public LivroResponse cadastrar(String proprietarioId, CadastroLivroRequest request) {
+    public LivroResponse cadastrar(String proprietarioId, DadosLivroRequest request) {
         validarProprietario(proprietarioId);
 
         Livro livro = new Livro();
@@ -45,8 +51,33 @@ public class LivroService {
         validarProprietario(proprietarioId);
         return livroRepository.findByIdAndProprietarioId(livroId, proprietarioId)
                 .map(this::paraResponse)
-                .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND, "Livro não encontrado"));
+                .orElseThrow(this::livroNaoEncontrado);
+    }
+
+    public LivroResponse atualizar(String proprietarioId, String livroId, DadosLivroRequest request) {
+        validarProprietario(proprietarioId);
+
+        Query consulta = Query.query(Criteria.where("id").is(livroId)
+                .and("proprietarioId").is(proprietarioId));
+        Update alteracoes = new Update()
+                .set("titulo", request.titulo().strip())
+                .set("autor", request.autor().strip())
+                .set("formato", request.formato())
+                .set("posse", request.posse())
+                .set("statusLeitura", request.statusLeitura())
+                .set("favorito", Boolean.TRUE.equals(request.favorito()));
+
+        Livro atualizado = mongoOperations.findAndModify(
+                consulta, alteracoes, FindAndModifyOptions.options().returnNew(true), Livro.class);
+        if (atualizado == null) {
+            throw livroNaoEncontrado();
+        }
+
+        return paraResponse(atualizado);
+    }
+
+    private ResponseStatusException livroNaoEncontrado() {
+        return new ResponseStatusException(HttpStatus.NOT_FOUND, "Livro não encontrado");
     }
 
     private void validarProprietario(String proprietarioId) {

@@ -1,6 +1,6 @@
 package com.bookenstein.backend.controller;
 
-import com.bookenstein.backend.dto.CadastroLivroRequest;
+import com.bookenstein.backend.dto.DadosLivroRequest;
 import com.bookenstein.backend.dto.LivroResponse;
 import com.bookenstein.backend.service.LivroService;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -13,6 +13,7 @@ import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
@@ -32,7 +33,7 @@ public class LivroController {
     @ResponseStatus(HttpStatus.CREATED)
     public LivroResponse cadastrar(
             @Parameter(hidden = true) @AuthenticationPrincipal Jwt jwt,
-            @Valid @RequestBody CadastroLivroRequest request) {
+            @Valid @RequestBody DadosLivroRequest request) {
         return livroService.cadastrar(jwt.getSubject(), request);
     }
 
@@ -46,5 +47,13 @@ public class LivroController {
             @Parameter(hidden = true) @AuthenticationPrincipal Jwt jwt,
             @PathVariable String id) {
         return livroService.consultar(jwt.getSubject(), id);
+    }
+
+    @PutMapping("/{id}")
+    public LivroResponse atualizar(
+            @Parameter(hidden = true) @AuthenticationPrincipal Jwt jwt,
+            @PathVariable String id,
+            @Valid @RequestBody DadosLivroRequest request) {
+        return livroService.atualizar(jwt.getSubject(), id, request);
     }
 }

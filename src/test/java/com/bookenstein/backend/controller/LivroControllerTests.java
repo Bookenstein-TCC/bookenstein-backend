@@ -10,8 +10,13 @@ import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.data.mongodb.core.FindAndModifyOptions;
+import org.springframework.data.mongodb.core.MongoTemplate;
+import org.springframework.data.mongodb.core.query.Query;
+import org.springframework.data.mongodb.core.query.Update;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.util.List;
@@ -19,11 +24,15 @@ import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -53,6 +62,9 @@ class LivroControllerTests {
 
     @MockitoBean
     private UsuarioRepository usuarioRepository;
+
+    @MockitoSpyBean
+    private MongoTemplate mongoOperations;
 
     @Test
     void cadastraLivroComProprietarioDoToken() throws Exception {
@@ -190,6 +202,58 @@ class LivroControllerTests {
                 .andExpect(status().isUnauthorized());
 
         verifyNoInteractions(livroRepository);
+    }
+
+    @Test
+    void atualizaLivroDaContaDoToken() throws Exception {
+        Livro livro = new Livro();
+        livro.setId("livro-1");
+        livro.setProprietarioId(USUARIO_ID);
+        livro.setTitulo("Dom Casmurro");
+        when(usuarioRepository.existsById(USUARIO_ID)).thenReturn(true);
+        doReturn(livro).when(mongoOperations).findAndModify(
+                any(Query.class), any(Update.class), any(FindAndModifyOptions.class), eq(Livro.class));
+
+        mockMvc.perform(put("/api/livros/{id}", "livro-1")
+                        .header("Authorization", gerarCabecalhoBearer())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(LIVRO_VALIDO))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value("livro-1"))
+                .andExpect(jsonPath("$.proprietarioId").value(USUARIO_ID))
+                .andExpect(jsonPath("$.titulo").value("Dom Casmurro"));
+
+        ArgumentCaptor<Query> consulta = ArgumentCaptor.forClass(Query.class);
+        verify(mongoOperations).findAndModify(
+                consulta.capture(), any(Update.class), any(FindAndModifyOptions.class), eq(Livro.class));
+        assertThat(consulta.getValue().getQueryObject())
+                .containsEntry("id", "livro-1")
+                .containsEntry("proprietarioId", USUARIO_ID);
+    }
+
+    @Test
+    void rejeitaEdicaoComCamposObrigatoriosAusentes() throws Exception {
+        mockMvc.perform(put("/api/livros/{id}", "livro-1")
+                        .header("Authorization", gerarCabecalhoBearer())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isBadRequest());
+
+        verify(mongoOperations, never()).findAndModify(
+                any(Query.class), any(Update.class), any(FindAndModifyOptions.class), eq(Livro.class));
+    }
+
+    @Test
+    void retorna404AoEditarLivroForaDaBiblioteca() throws Exception {
+        when(usuarioRepository.existsById(USUARIO_ID)).thenReturn(true);
+        doReturn(null).when(mongoOperations).findAndModify(
+                any(Query.class), any(Update.class), any(FindAndModifyOptions.class), eq(Livro.class));
+
+        mockMvc.perform(put("/api/livros/{id}", "livro-2")
+                        .header("Authorization", gerarCabecalhoBearer())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(LIVRO_VALIDO))
+                .andExpect(status().isNotFound());
     }
 
     private String gerarCabecalhoBearer() {

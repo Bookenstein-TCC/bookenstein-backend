@@ -6,7 +6,7 @@ import com.bookenstein.backend.model.StatusLeitura;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 
-public record CadastroLivroRequest(
+public record DadosLivroRequest(
         @NotBlank String titulo,
         @NotBlank String autor,
         @NotNull FormatoLivro formato,
