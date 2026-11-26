@@ -19,6 +19,8 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.util.regex.Pattern;
+
 @Service
 @RequiredArgsConstructor
 public class LivroService {
@@ -42,12 +44,18 @@ public class LivroService {
         return paraResponse(livroRepository.save(livro));
     }
 
-    public PaginaLivrosResponse listar(String proprietarioId, int pagina, int tamanho) {
+    public PaginaLivrosResponse listar(String proprietarioId, int pagina, int tamanho, String busca) {
         validarProprietario(proprietarioId);
         PageRequest paginacao = PageRequest.of(pagina, tamanho, Sort.by("id"));
-        Page<LivroResponse> resultado = livroRepository
-                .findByProprietarioId(proprietarioId, paginacao)
-                .map(this::paraResponse);
+        Page<Livro> livros;
+        if (busca == null || busca.isBlank()) {
+            livros = livroRepository.findByProprietarioId(proprietarioId, paginacao);
+        } else {
+            Pattern termo = Pattern.compile(
+                    Pattern.quote(busca.strip()), Pattern.CASE_INSENSITIVE);
+            livros = livroRepository.buscarPorTituloOuAutor(proprietarioId, termo, paginacao);
+        }
+        Page<LivroResponse> resultado = livros.map(this::paraResponse);
 
         return new PaginaLivrosResponse(
                 resultado.getContent(),

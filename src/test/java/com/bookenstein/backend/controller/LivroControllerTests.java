@@ -27,6 +27,7 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.regex.Pattern;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -170,6 +171,7 @@ class LivroControllerTests {
                 .thenReturn(Page.empty(paginacao));
 
         mockMvc.perform(get("/api/livros")
+                        .param("busca", "   ")
                         .header("Authorization", gerarCabecalhoBearer()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.itens.length()").value(0))
@@ -177,6 +179,26 @@ class LivroControllerTests {
                 .andExpect(jsonPath("$.tamanho").value(20))
                 .andExpect(jsonPath("$.totalItens").value(0))
                 .andExpect(jsonPath("$.totalPaginas").value(0));
+    }
+
+    @Test
+    void buscaTermoLiteralNaBibliotecaDaConta() throws Exception {
+        PageRequest paginacao = PageRequest.of(0, 2, Sort.by("id"));
+        when(usuarioRepository.existsById(USUARIO_ID)).thenReturn(true);
+        when(livroRepository.buscarPorTituloOuAutor(eq(USUARIO_ID), any(Pattern.class), eq(paginacao)))
+                .thenReturn(Page.empty(paginacao));
+
+        mockMvc.perform(get("/api/livros")
+                        .param("busca", "  Machado.*  ")
+                        .param("tamanho", "2")
+                        .header("Authorization", gerarCabecalhoBearer()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalItens").value(0));
+
+        ArgumentCaptor<Pattern> termo = ArgumentCaptor.forClass(Pattern.class);
+        verify(livroRepository).buscarPorTituloOuAutor(eq(USUARIO_ID), termo.capture(), eq(paginacao));
+        assertThat(termo.getValue().matcher("Autor MACHADO.*").find()).isTrue();
+        assertThat(termo.getValue().matcher("Machado de Assis").find()).isFalse();
     }
 
     @ParameterizedTest

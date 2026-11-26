@@ -44,8 +44,9 @@ public class LivroController {
     public PaginaLivrosResponse listar(
             @Parameter(hidden = true) @AuthenticationPrincipal Jwt jwt,
             @RequestParam(defaultValue = "0") @Min(0) int pagina,
-            @RequestParam(defaultValue = "20") @Min(1) @Max(100) int tamanho) {
-        return livroService.listar(jwt.getSubject(), pagina, tamanho);
+            @RequestParam(defaultValue = "20") @Min(1) @Max(100) int tamanho,
+            @RequestParam(required = false) String busca) {
+        return livroService.listar(jwt.getSubject(), pagina, tamanho, busca);
     }
 
     @GetMapping("/{id}")
