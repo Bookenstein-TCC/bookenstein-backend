@@ -2,10 +2,13 @@ package com.bookenstein.backend.controller;
 
 import com.bookenstein.backend.dto.DadosLivroRequest;
 import com.bookenstein.backend.dto.LivroResponse;
+import com.bookenstein.backend.dto.PaginaLivrosResponse;
 import com.bookenstein.backend.service.LivroService;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -17,10 +20,9 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
-
-import java.util.List;
 
 @RestController
 @RequestMapping("/api/livros")
@@ -39,8 +41,11 @@ public class LivroController {
     }
 
     @GetMapping
-    public List<LivroResponse> listar(@Parameter(hidden = true) @AuthenticationPrincipal Jwt jwt) {
-        return livroService.listar(jwt.getSubject());
+    public PaginaLivrosResponse listar(
+            @Parameter(hidden = true) @AuthenticationPrincipal Jwt jwt,
+            @RequestParam(defaultValue = "0") @Min(0) int pagina,
+            @RequestParam(defaultValue = "20") @Min(1) @Max(100) int tamanho) {
+        return livroService.listar(jwt.getSubject(), pagina, tamanho);
     }
 
     @GetMapping("/{id}")

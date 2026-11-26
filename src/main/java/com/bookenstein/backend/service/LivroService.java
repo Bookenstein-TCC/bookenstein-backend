@@ -2,10 +2,14 @@ package com.bookenstein.backend.service;
 
 import com.bookenstein.backend.dto.DadosLivroRequest;
 import com.bookenstein.backend.dto.LivroResponse;
+import com.bookenstein.backend.dto.PaginaLivrosResponse;
 import com.bookenstein.backend.model.Livro;
 import com.bookenstein.backend.repository.LivroRepository;
 import com.bookenstein.backend.repository.UsuarioRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.data.mongodb.core.FindAndModifyOptions;
 import org.springframework.data.mongodb.core.MongoOperations;
 import org.springframework.data.mongodb.core.query.Criteria;
@@ -14,8 +18,6 @@ import org.springframework.data.mongodb.core.query.Update;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
-
-import java.util.List;
 
 @Service
 @RequiredArgsConstructor
@@ -40,11 +42,20 @@ public class LivroService {
         return paraResponse(livroRepository.save(livro));
     }
 
-    public List<LivroResponse> listar(String proprietarioId) {
+    public PaginaLivrosResponse listar(String proprietarioId, int pagina, int tamanho) {
         validarProprietario(proprietarioId);
-        return livroRepository.findByProprietarioId(proprietarioId).stream()
-                .map(this::paraResponse)
-                .toList();
+        PageRequest paginacao = PageRequest.of(pagina, tamanho, Sort.by("id"));
+        Page<LivroResponse> resultado = livroRepository
+                .findByProprietarioId(proprietarioId, paginacao)
+                .map(this::paraResponse);
+
+        return new PaginaLivrosResponse(
+                resultado.getContent(),
+                resultado.getNumber(),
+                resultado.getSize(),
+                resultado.getTotalElements(),
+                resultado.getTotalPages()
+        );
     }
 
     public LivroResponse consultar(String proprietarioId, String livroId) {

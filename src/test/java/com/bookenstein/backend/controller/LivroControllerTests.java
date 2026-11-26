@@ -6,11 +6,17 @@ import com.bookenstein.backend.repository.LivroRepository;
 import com.bookenstein.backend.repository.UsuarioRepository;
 import com.bookenstein.backend.service.TokenService;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.data.mongodb.core.FindAndModifyOptions;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.data.mongodb.core.query.Update;
@@ -135,28 +141,54 @@ class LivroControllerTests {
         livro.setProprietarioId(USUARIO_ID);
         livro.setTitulo("Dom Casmurro");
         when(usuarioRepository.existsById(USUARIO_ID)).thenReturn(true);
-        when(livroRepository.findByProprietarioId(USUARIO_ID)).thenReturn(List.of(livro));
+        PageRequest paginacao = PageRequest.of(1, 2, Sort.by("id"));
+        when(livroRepository.findByProprietarioId(USUARIO_ID, paginacao))
+                .thenReturn(new PageImpl<>(List.of(livro), paginacao, 3));
 
         mockMvc.perform(get("/api/livros")
                         .param("proprietarioId", "outra-conta")
+                        .param("pagina", "1")
+                        .param("tamanho", "2")
                         .header("Authorization", gerarCabecalhoBearer()))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.length()").value(1))
-                .andExpect(jsonPath("$[0].id").value("livro-1"))
-                .andExpect(jsonPath("$[0].proprietarioId").value(USUARIO_ID));
+                .andExpect(jsonPath("$.itens.length()").value(1))
+                .andExpect(jsonPath("$.itens[0].id").value("livro-1"))
+                .andExpect(jsonPath("$.itens[0].proprietarioId").value(USUARIO_ID))
+                .andExpect(jsonPath("$.pagina").value(1))
+                .andExpect(jsonPath("$.tamanho").value(2))
+                .andExpect(jsonPath("$.totalItens").value(3))
+                .andExpect(jsonPath("$.totalPaginas").value(2));
 
-        verify(livroRepository).findByProprietarioId(USUARIO_ID);
+        verify(livroRepository).findByProprietarioId(USUARIO_ID, paginacao);
     }
 
     @Test
     void retornaListaVaziaSeAContaNaoTemLivros() throws Exception {
         when(usuarioRepository.existsById(USUARIO_ID)).thenReturn(true);
-        when(livroRepository.findByProprietarioId(USUARIO_ID)).thenReturn(List.of());
+        PageRequest paginacao = PageRequest.of(0, 20, Sort.by("id"));
+        when(livroRepository.findByProprietarioId(USUARIO_ID, paginacao))
+                .thenReturn(Page.empty(paginacao));
 
         mockMvc.perform(get("/api/livros")
                         .header("Authorization", gerarCabecalhoBearer()))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.length()").value(0));
+                .andExpect(jsonPath("$.itens.length()").value(0))
+                .andExpect(jsonPath("$.pagina").value(0))
+                .andExpect(jsonPath("$.tamanho").value(20))
+                .andExpect(jsonPath("$.totalItens").value(0))
+                .andExpect(jsonPath("$.totalPaginas").value(0));
+    }
+
+    @ParameterizedTest
+    @CsvSource({"-1, 20", "0, 0", "0, 101"})
+    void rejeitaPaginacaoForaDosLimites(String pagina, String tamanho) throws Exception {
+        mockMvc.perform(get("/api/livros")
+                        .param("pagina", pagina)
+                        .param("tamanho", tamanho)
+                        .header("Authorization", gerarCabecalhoBearer()))
+                .andExpect(status().isBadRequest());
+
+        verifyNoInteractions(livroRepository);
     }
 
     @Test
