@@ -67,4 +67,40 @@ public class AuthService {
 
         return usuarioRepository.save(usuario);
     }
+
+
+    public Usuario login(String email, String senha) {
+
+        if (email == null || senha == null) {
+            throw new ResponseStatusException(
+                    HttpStatus.UNAUTHORIZED,
+                    "Credenciais inválidas"
+            );
+        }
+
+        String emailNormalizado =
+                email.trim().toLowerCase(Locale.ROOT);
+
+        Usuario usuario = usuarioRepository
+                .findByEmailIgnoreCase(emailNormalizado)
+                .orElseThrow(() ->
+                        new ResponseStatusException(
+                                HttpStatus.UNAUTHORIZED,
+                                "Credenciais inválidas"
+                        )
+                );
+
+        if (!passwordEncoder.matches(
+                senha,
+                usuario.getSenhaHash())) {
+
+            throw new ResponseStatusException(
+                    HttpStatus.UNAUTHORIZED,
+                    "Credenciais inválidas"
+            );
+        }
+
+        return usuario;
+    }
+
 }
