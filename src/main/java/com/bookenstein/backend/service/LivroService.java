@@ -41,6 +41,14 @@ public class LivroService {
                 .toList();
     }
 
+    public LivroResponse consultar(String proprietarioId, String livroId) {
+        validarProprietario(proprietarioId);
+        return livroRepository.findByIdAndProprietarioId(livroId, proprietarioId)
+                .map(this::paraResponse)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND, "Livro não encontrado"));
+    }
+
     private void validarProprietario(String proprietarioId) {
         if (proprietarioId == null || proprietarioId.isBlank()
                 || !usuarioRepository.existsById(proprietarioId)) {

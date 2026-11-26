@@ -15,6 +15,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.util.List;
+import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -147,6 +148,45 @@ class LivroControllerTests {
     @Test
     void rejeitaListagemSemToken() throws Exception {
         mockMvc.perform(get("/api/livros"))
+                .andExpect(status().isUnauthorized());
+
+        verifyNoInteractions(livroRepository);
+    }
+
+    @Test
+    void retornaLivroDaContaDoTokenPeloId() throws Exception {
+        Livro livro = new Livro();
+        livro.setId("livro-1");
+        livro.setProprietarioId(USUARIO_ID);
+        livro.setTitulo("Dom Casmurro");
+        when(usuarioRepository.existsById(USUARIO_ID)).thenReturn(true);
+        when(livroRepository.findByIdAndProprietarioId("livro-1", USUARIO_ID))
+                .thenReturn(Optional.of(livro));
+
+        mockMvc.perform(get("/api/livros/{id}", "livro-1")
+                        .header("Authorization", gerarCabecalhoBearer()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value("livro-1"))
+                .andExpect(jsonPath("$.proprietarioId").value(USUARIO_ID))
+                .andExpect(jsonPath("$.titulo").value("Dom Casmurro"));
+    }
+
+    @Test
+    void retorna404QuandoOLivroNaoEstaNaBibliotecaDaConta() throws Exception {
+        when(usuarioRepository.existsById(USUARIO_ID)).thenReturn(true);
+        when(livroRepository.findByIdAndProprietarioId("livro-2", USUARIO_ID))
+                .thenReturn(Optional.empty());
+
+        mockMvc.perform(get("/api/livros/{id}", "livro-2")
+                        .header("Authorization", gerarCabecalhoBearer()))
+                .andExpect(status().isNotFound());
+
+        verify(livroRepository).findByIdAndProprietarioId("livro-2", USUARIO_ID);
+    }
+
+    @Test
+    void rejeitaConsultaPorIdSemToken() throws Exception {
+        mockMvc.perform(get("/api/livros/{id}", "livro-1"))
                 .andExpect(status().isUnauthorized());
 
         verifyNoInteractions(livroRepository);
