@@ -14,11 +14,14 @@ import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
+import java.util.List;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -105,6 +108,45 @@ class LivroControllerTests {
                         .header("Authorization", gerarCabecalhoBearer())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(LIVRO_VALIDO))
+                .andExpect(status().isUnauthorized());
+
+        verifyNoInteractions(livroRepository);
+    }
+
+    @Test
+    void listaLivrosDaContaDoToken() throws Exception {
+        Livro livro = new Livro();
+        livro.setId("livro-1");
+        livro.setProprietarioId(USUARIO_ID);
+        livro.setTitulo("Dom Casmurro");
+        when(usuarioRepository.existsById(USUARIO_ID)).thenReturn(true);
+        when(livroRepository.findByProprietarioId(USUARIO_ID)).thenReturn(List.of(livro));
+
+        mockMvc.perform(get("/api/livros")
+                        .param("proprietarioId", "outra-conta")
+                        .header("Authorization", gerarCabecalhoBearer()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].id").value("livro-1"))
+                .andExpect(jsonPath("$[0].proprietarioId").value(USUARIO_ID));
+
+        verify(livroRepository).findByProprietarioId(USUARIO_ID);
+    }
+
+    @Test
+    void retornaListaVaziaSeAContaNaoTemLivros() throws Exception {
+        when(usuarioRepository.existsById(USUARIO_ID)).thenReturn(true);
+        when(livroRepository.findByProprietarioId(USUARIO_ID)).thenReturn(List.of());
+
+        mockMvc.perform(get("/api/livros")
+                        .header("Authorization", gerarCabecalhoBearer()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(0));
+    }
+
+    @Test
+    void rejeitaListagemSemToken() throws Exception {
+        mockMvc.perform(get("/api/livros"))
                 .andExpect(status().isUnauthorized());
 
         verifyNoInteractions(livroRepository);
