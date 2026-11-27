@@ -7,7 +7,7 @@ COPY src/main/java/ src/main/java/
 COPY src/main/resources/application.yml src/main/resources/
 RUN sh ./mvnw -B -ntp -Dmaven.test.skip=true package
 
-FROM eclipse-temurin:21-jre-jammy
+FROM eclipse-temurin:21-jre-noble
 WORKDIR /app
 COPY --from=build /build/target/*.jar /app/bookenstein.jar
 USER 10001:10001
