@@ -370,10 +370,23 @@ class LivroControllerTests {
                         .header("Authorization", gerarCabecalhoBearer())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"paginaAtual\":-1}"))
-                .andExpect(status().isBadRequest());
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.erros[0].campo").value("paginaAtual"));
 
         verify(mongoOperations, never()).findAndModify(
                 any(Query.class), any(Update.class), any(FindAndModifyOptions.class), eq(Livro.class));
+    }
+
+    @Test
+    void informaCampoInvalidoAoCadastrarAnotacao() throws Exception {
+        mockMvc.perform(post("/api/livros/{livroId}/anotacoes", "livro-1")
+                        .header("Authorization", gerarCabecalhoBearer())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"tipo\":\"CITACAO\",\"conteudo\":\"Trecho\",\"pagina\":-1}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.erros[0].campo").value("pagina"));
+
+        verifyNoInteractions(livroRepository);
     }
 
     private String gerarCabecalhoBearer() {

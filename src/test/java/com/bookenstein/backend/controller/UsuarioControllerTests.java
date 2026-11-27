@@ -7,6 +7,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.MediaType;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -17,9 +18,14 @@ import java.security.SecureRandom;
 import java.util.Base64;
 import java.util.Optional;
 
+import static org.hamcrest.Matchers.startsWith;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @SpringBootTest
@@ -68,14 +74,50 @@ class UsuarioControllerTests {
     @Test
     void rejeitaRequisicaoSemToken() throws Exception {
         mockMvc.perform(get("/api/usuarios/me"))
-                .andExpect(status().isUnauthorized());
+                .andExpect(status().isUnauthorized())
+                .andExpect(header().string("WWW-Authenticate", startsWith("Bearer")))
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.status").value(401))
+                .andExpect(jsonPath("$.instance").value("/api/usuarios/me"));
+    }
+
+    @Test
+    void informaCampoInvalidoNaEdicaoDoPerfil() throws Exception {
+        mockMvc.perform(put("/api/usuarios/me")
+                        .header("Authorization", gerarBearerDeTeste())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"nome\":\"Leitora\",\"email\":\"invalido\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.erros[0].campo").value("email"))
+                .andExpect(jsonPath("$.erros[0].valor").doesNotExist());
+    }
+
+    @Test
+    void informaCampoInvalidoNaTrocaDeSenha() throws Exception {
+        mockMvc.perform(patch("/api/usuarios/me/senha")
+                        .header("Authorization", gerarBearerDeTeste())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"senhaAtual\":\"senha-ficticia\",\"novaSenha\":\"curta\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.erros[0].campo").value("novaSenha"))
+                .andExpect(jsonPath("$.erros[0].valor").doesNotExist());
+    }
+
+    private String gerarBearerDeTeste() {
+        Usuario usuario = new Usuario();
+        usuario.setId("usuario-1");
+        return "Bearer " + tokenService.gerarToken(usuario);
     }
 
     @Test
     void rejeitaTokenMalformado() throws Exception {
         mockMvc.perform(get("/api/usuarios/me")
                         .header("Authorization", "Bearer token-invalido"))
-                .andExpect(status().isUnauthorized());
+                .andExpect(status().isUnauthorized())
+                .andExpect(header().string("WWW-Authenticate", startsWith("Bearer")))
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.status").value(401));
     }
 
     @Test
