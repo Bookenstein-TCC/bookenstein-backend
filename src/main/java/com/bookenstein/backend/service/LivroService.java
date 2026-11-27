@@ -197,7 +197,7 @@ public class LivroService {
         return new ResponseStatusException(HttpStatus.NOT_FOUND, "Livro não encontrado");
     }
 
-    private void validarProprietario(String proprietarioId) {
+    void validarProprietario(String proprietarioId) {
         if (proprietarioId == null || proprietarioId.isBlank()
                 || !usuarioRepository.existsById(proprietarioId)) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);

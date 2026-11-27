@@ -37,4 +37,5 @@ public class Livro {
     private Integer paginaAtual;
     private Instant criadoEm;
     private Instant atualizadoEm;
+    private List<Anotacao> anotacoes;
 }
