@@ -1,0 +1,9 @@
+.git
+.idea
+.agents
+.codex
+.aws
+target
+.env
+.env.*
+src/main/resources/*.properties

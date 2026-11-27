@@ -1,0 +1,12 @@
+spring:
+  application:
+    name: bookenstein-backend
+  mongodb:
+    uri: mongodb://localhost:27017/bookenstein
+  data:
+    mongodb:
+      auto-index-creation: true
+
+app:
+  jwt:
+    secret: ${BOOKENSTEIN_JWT_SECRET}
